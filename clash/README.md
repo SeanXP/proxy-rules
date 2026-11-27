@@ -28,8 +28,9 @@ Clash 与 Shadowrocket 只统一 `SELECT / AI / Media` 等策略语义、地区�
 | 5 | Apple | `DIRECT` | 优先于 Media 和 Global 处理重叠域名。 |
 | 6 | Sukka stream | `Media` | 独立选择流媒体出口。 |
 | 7 | Google（含 Gemini） | `AI` | Google 全家同一出口，避免 IP 不一致。 |
-| 8 | Global | `SELECT` | 代理明确的国外通用流量。 |
-| 9 | 其他未命中流量 | `DIRECT` | 家庭网络默认兜底。 |
+| 8 | Meta（含 Muse、Meta AI） | `AI` | Muse 等 Meta AI 服务使用 AI 出口。 |
+| 9 | Global | `SELECT` | 代理明确的国外通用流量。 |
+| 10 | 其他未命中流量 | `DIRECT` | 家庭网络默认兜底。 |
 
 ## 当前策略职责
 
@@ -53,8 +54,9 @@ Clash 与 Shadowrocket 只统一 `SELECT / AI / Media` 等策略语义、地区�
 7. **默认直连时不维护重复国内规则。** 在 `FINAL -> DIRECT` 不变的前提下，不额外加入 China、GEOIP CN 等大范围国内规则。
 8. **按行为等价判断规则冗余。** 只有当规则被更早或等价的规则覆盖，并且最终策略相同时才能删除；不能仅凭文件名、服务名或部分域名重叠判断。
 9. **Google 系服务保持同一出口。** Gemini 不再使用专用规则集，改用 MetaCubeX `geosite/google`（含 Gemini、`google.com`、`googleapis.com` 等），与 OpenAI 同走 `AI`；Gemini 与其他 Google 域名出口不同时，Google 会提示 IP 不一致。该规则集也含 YouTube，因此必须位于 Media 之后。代价：所有 Google 流量都经 `AI` 出口，该出口不可用时 Google 整体不可用。
-10. **保持规则优先级。** 总体顺序为 `Lan -> Direct -> AI/Crypto -> Apple -> Media -> Google -> Global -> FINAL`；Apple 必须早于 Media 和 Global，Google 必须晚于 Media、早于 Global，FINAL 必须位于最后。
-11. **先验证问题，再扩大配置。** 偶发访问失败不自动意味着需要新增规则、策略组或地区。
-12. **区分静态检查和运行验证。** 修改后检查策略引用、空节点组、远程 URL 和生成结果；静态检查通过不代表配置已经在 OpenClash 中加载并正常运行。
+10. **保持规则优先级。** 总体顺序为 `Lan -> Direct -> AI/Crypto -> Apple -> Media -> Google -> Meta -> Global -> FINAL`；Apple 必须早于 Media 和 Global，Google 必须晚于 Media、早于 Global，Meta 必须早于 Global，FINAL 必须位于最后。
+11. **Meta 系服务同走 AI 出口。** Muse（`muse.ai`）、Meta AI（`meta.ai`）等使用 MetaCubeX `geosite/meta`，不自维护域名。该规则集同时包含 Facebook、Instagram、WhatsApp、Threads 等整个 Meta 系，这些流量也会经 `AI` 出口；`AI` 出口不可用时它们一并不可用。
+12. **先验证问题，再扩大配置。** 偶发访问失败不自动意味着需要新增规则、策略组或地区。
+13. **区分静态检查和运行验证。** 修改后检查策略引用、空节点组、远程 URL 和生成结果；静态检查通过不代表配置已经在 OpenClash 中加载并正常运行。
 
 如果一项改动不能明确回答“什么流量、为什么需要、最终走哪里”，通常就不应该加入这份家庭兜底配置。
