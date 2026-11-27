@@ -23,12 +23,13 @@ Clash 与 Shadowrocket 只统一 `SELECT / AI / Media` 等策略语义、地区�
 | --- | --- | --- | --- |
 | 1 | 局域网和私有网络 | `DIRECT` | 保证家庭内部访问不进入代理。 |
 | 2 | 明确的直连例外 | `DIRECT` | 避免被后续代理规则误匹配。 |
-| 3 | OpenAI、Gemini 和 AI 补充规则（含 Claude） | `AI` | 使用适合 AI 服务的出口。 |
+| 3 | OpenAI 和 AI 补充规则（含 Claude） | `AI` | 使用适合 AI 服务的出口。 |
 | 4 | Crypto | `SG` | 使用固定地区，不增加中转策略组。 |
 | 5 | Apple | `DIRECT` | 优先于 Media 和 Global 处理重叠域名。 |
 | 6 | Sukka stream | `Media` | 独立选择流媒体出口。 |
-| 7 | Global | `SELECT` | 代理明确的国外通用流量。 |
-| 8 | 其他未命中流量 | `DIRECT` | 家庭网络默认兜底。 |
+| 7 | Google（含 Gemini） | `AI` | Google 全家同一出口，避免 IP 不一致。 |
+| 8 | Global | `SELECT` | 代理明确的国外通用流量。 |
+| 9 | 其他未命中流量 | `DIRECT` | 家庭网络默认兜底。 |
 
 ## 当前策略职责
 
@@ -51,8 +52,8 @@ Clash 与 Shadowrocket 只统一 `SELECT / AI / Media` 等策略语义、地区�
 6. **家庭网关不承担附加过滤功能。** 默认不加入广告过滤、HTTPDNS 拦截或复杂 DNS 干预；只有出现可复现问题，并确认应由 OpenClash 解决时才增加。
 7. **默认直连时不维护重复国内规则。** 在 `FINAL -> DIRECT` 不变的前提下，不额外加入 China、GEOIP CN 等大范围国内规则。
 8. **按行为等价判断规则冗余。** 只有当规则被更早或等价的规则覆盖，并且最终策略相同时才能删除；不能仅凭文件名、服务名或部分域名重叠判断。
-9. **Gemini 走 `AI`，Google 通用域名暂不单独配置。** Gemini 使用 VPSDance `google-ai.list`，与 OpenAI 同走 `AI`；`google.com`、`gstatic.com` 等其他 Google 域名仍随 Global 走 `SELECT`。两者出口不同时，Google 可能提示 IP 不一致；若该问题可复现，再在 Media 之后、Global 之前补充 Google 通用规则，并指向 `AI`。
-10. **保持规则优先级。** 总体顺序为 `Lan -> Direct -> AI/Crypto -> Apple -> Media -> Global -> FINAL`；Apple 必须早于 Media 和 Global，FINAL 必须位于最后。
+9. **Google 系服务保持同一出口。** Gemini 不再使用专用规则集，改用 MetaCubeX `geosite/google`（含 Gemini、`google.com`、`googleapis.com` 等），与 OpenAI 同走 `AI`；Gemini 与其他 Google 域名出口不同时，Google 会提示 IP 不一致。该规则集也含 YouTube，因此必须位于 Media 之后。代价：所有 Google 流量都经 `AI` 出口，该出口不可用时 Google 整体不可用。
+10. **保持规则优先级。** 总体顺序为 `Lan -> Direct -> AI/Crypto -> Apple -> Media -> Google -> Global -> FINAL`；Apple 必须早于 Media 和 Global，Google 必须晚于 Media、早于 Global，FINAL 必须位于最后。
 11. **先验证问题，再扩大配置。** 偶发访问失败不自动意味着需要新增规则、策略组或地区。
 12. **区分静态检查和运行验证。** 修改后检查策略引用、空节点组、远程 URL 和生成结果；静态检查通过不代表配置已经在 OpenClash 中加载并正常运行。
 
