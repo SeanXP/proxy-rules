@@ -13,7 +13,7 @@
 
 在 Rule 模式下，未命中规则的流量由 `FINAL -> DIRECT` 直连。需要临时让全部流量走代理时，应在 OpenClash 中切换到 Global 模式，而不是修改日常的 FINAL 策略。
 
-Clash 与 Shadowrocket 只统一 `SELECT / AI / Media` 等策略语义、地区名称和测速口径，不追求功能逐项一致。同名的 `VPS` 组内容不同：Clash 包含全部 vps 节点，作为 SELECT 的手动兜底；Shadowrocket 只包含美国出口的 vps 节点，仅供 AI 使用。Shadowrocket 是个人移动端配置；OpenClash 位于家庭网络入口，误分流或代理故障会影响所有家庭成员，因此默认路径更保守。
+Clash 与 Shadowrocket 只统一 `SELECT / AI / Media` 等策略语义、地区名称和测速口径，不追求功能逐项一致。Shadowrocket 是个人移动端配置；OpenClash 位于家庭网络入口，误分流或代理故障会影响所有家庭成员，因此默认路径更保守。
 
 ## 当前流量路径
 
@@ -34,10 +34,9 @@ Clash 与 Shadowrocket 只统一 `SELECT / AI / Media` 等策略语义、地区�
 
 ## 当前策略职责
 
-- `SELECT`：通用代理入口，第一选项为机场 HK，也可以手动切换到其他地区、VPS 或 DIRECT；VPS 只作为手动兜底，不做自动故障转移。
-- `AI`：AI 服务入口，先列出名称包含 `vps` 且带独立 `us`/`usa` 字样的美国出口自建节点（如 `vps-us`、`vps-hk-us`），之后是机场 US。
-- `Media`：流媒体入口，可以跟随 SELECT，也可以指定地区或 DIRECT。规则使用只含流媒体的 Sukka stream；不用 blackmatrix7 GlobalMedia，因为它合并了 ACL4SSR ProxyMedia 中的 AI 域名（含 Gemini 等 Google AI 服务）。YouTube 属于 Google，Media 切到其他地区时 YouTube 与 Google 账号页面出口会不同。
-- `VPS`：名称带有 `vps` 的全部自建节点，作为 SELECT 的手动兜底。
+- `SELECT`：通用代理入口，第一选项为机场 HK，也可以手动切换到其他地区、内联的自建 `vps` 节点或 DIRECT；自建节点只作为手动兜底，不做自动故障转移。
+- `AI`：AI 服务入口，使用 `url-test`（间隔 600 秒、超时 5 秒、容差 100 ms），在名称包含 `vps` 且带独立 `us`/`usa` 字样的美国出口自建节点（如 `vps-relay-us`、`vps-hk-us`）间自动择优；不回退机场 US，避免 AI 出口 IP 跳变。
+- `Media`：流媒体入口，可以跟随 SELECT，也可以指定地区或 DIRECT。规则使用只含流媒体的 Sukka stream；不用 blackmatrix7 GlobalMedia，因为它合并了 ACL4SSR ProxyMedia 中的 AI 域名（含 Gemini 等 Google AI 服务）。YouTube 默认走 Media（`SELECT -> HK`），与走 `AI` 的 Google 账号页面出口不同。
 - `HK`、`US`：排除名称中带有 `vps` 的节点，只在对应机场节点之间自动测速；`US` 只匹配独立的 `US`/`USA` 字样，避免误匹配 `AUS`、`RUS`、`USDT` 等。
 - `SG`、`JP`：按地区过滤节点并自动测速；所有地区组使用相同的检测地址和测速参数（`https://www.gstatic.com/generate_204`，间隔 600 秒、超时 5 秒、容差 50 ms）。
 
@@ -49,7 +48,7 @@ Clash 与 Shadowrocket 只统一 `SELECT / AI / Media` 等策略语义、地区�
 2. **只为不同的最终行为创建策略组。** 固定走 DIRECT、SG 等明确出口的规则直接指向最终策略，不增加只做一次转发的中间组。
 3. **保持业务组最小化。** 默认只保留 `SELECT / AI / Media`；新增业务组必须存在长期、独立的手动选路需求。
 4. **地区组按实际需求创建。** 默认只保留 `HK / SG / JP / US`，不建立全部节点、其他地区或没有真实需求的地区组。
-5. **地区正则宁可漏匹配，不要误匹配。** 只使用完整国家或地区名称、ISO 代码、常见英文名或旗帜；不枚举城市、机场前缀或容易误匹配的单字。HK 和 US 必须排除带有 `vps` 的自建节点，自建节点只通过 `VPS` 组或业务组中的明确 vps 正则使用。subconverter 正则区分大小写，自建节点统一用小写 `vps-<地区>[-<出口地区>]` 命名，出口地区放最后。遇到真实漏匹配后再补一个明确关键词。
+5. **地区正则宁可漏匹配，不要误匹配。** 只使用完整国家或地区名称、ISO 代码、常见英文名或旗帜；不枚举城市、机场前缀或容易误匹配的单字。HK 和 US 必须排除带有 `vps` 的自建节点，自建节点只通过 `SELECT` 和 `AI` 组中的明确 vps 正则使用。subconverter 正则区分大小写，自建节点统一用小写 `vps-<地区>[-<出口地区>]` 命名，出口地区放最后。遇到真实漏匹配后再补一个明确关键词。
 6. **家庭网关不承担附加过滤功能。** 默认不加入广告过滤、HTTPDNS 拦截或复杂 DNS 干预；只有出现可复现问题，并确认应由 OpenClash 解决时才增加。
 7. **默认直连时不维护重复国内规则。** 在 `FINAL -> DIRECT` 不变的前提下，不额外加入 China、GEOIP CN 等大范围国内规则。
 8. **按行为等价判断规则冗余。** 只有当规则被更早或等价的规则覆盖，并且最终策略相同时才能删除；不能仅凭文件名、服务名或部分域名重叠判断。
